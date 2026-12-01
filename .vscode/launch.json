@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "1. Create demo database",
+      "type": "debugpy", "request": "launch", "module": "database.init_db", "args": ["--reset"],
+      "cwd": "${workspaceFolder}/Source_Code", "console": "integratedTerminal"
+    },
+    {
+      "name": "2. API (FastAPI)",
+      "type": "debugpy", "request": "launch", "module": "uvicorn", "args": ["backend.main:app", "--reload"],
+      "cwd": "${workspaceFolder}/Source_Code", "console": "integratedTerminal", "jinja": true
+    },
+    {
+      "name": "3. Dashboard (Streamlit)",
+      "type": "debugpy", "request": "launch", "module": "streamlit", "args": ["run", "dashboard/app.py"],
+      "cwd": "${workspaceFolder}/Source_Code", "console": "integratedTerminal"
+    },
+    {
+      "name": "Retrain model on public data",
+      "type": "debugpy", "request": "launch", "module": "machine_learning.train_public",
+      "cwd": "${workspaceFolder}/Source_Code", "console": "integratedTerminal"
+    }
+  ],
+  "compounds": [
+    { "name": "API + Dashboard", "configurations": ["2. API (FastAPI)", "3. Dashboard (Streamlit)"] }
+  ]
+}

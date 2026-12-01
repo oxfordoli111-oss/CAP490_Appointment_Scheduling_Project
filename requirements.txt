@@ -1,0 +1,16 @@
+# Python 3.10 - 3.13. Install inside a virtual environment:  pip install -r requirements.txt
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.5
+pandas>=2.1
+numpy>=1.26
+scikit-learn>=1.3
+streamlit>=1.32
+plotly>=5.18
+requests>=2.31
+pytest>=8.0
+httpx>=0.27          # used by FastAPI's TestClient in tests/test_api.py
+
+# Optional extras (the prototype runs without them):
+# xgboost>=2.0       # adds an XGBoost challenger in machine_learning/train_public.py
+# statsmodels>=0.14  # enables SARIMA, only sensible with 6+ months of daily data

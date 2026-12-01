@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic Booking</title>
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dde5; --bg:#f6f7f9; --card:#fff; --accent:#1f5fae; --ok:#1e7a46; --warn:#9a5b00; --bad:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .tag { font-size:12px; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .card h2 { font-size:15px; margin:0 0 12px; }
+  label { font-size:13px; color:var(--muted); display:block; margin-bottom:4px; }
+  input, select, button { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); }
+  button.danger { background:#fff; color:var(--bad); border-color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .slots { display:flex; flex-wrap:wrap; gap:6px; max-height:260px; overflow:auto; }
+  .slot { background:#eef3fb; color:var(--ink); border-color:#c8d6ee; font-size:13px; }
+  .slot.sel { background:var(--accent); color:#fff; }
+  .msg { padding:10px 12px; border-radius:6px; font-size:14px; margin-top:10px; display:none; }
+  .msg.ok { display:block; background:#e8f5ee; color:var(--ok); }
+  .msg.err { display:block; background:#fdeceb; color:var(--bad); }
+  .kind { display:inline-block; font-size:11px; padding:2px 6px; border-radius:4px; margin-left:6px; vertical-align:middle; }
+  .k-book { background:#e8f5ee; color:var(--ok); } .k-ml { background:#fff4e0; color:var(--warn); }
+  .band-High { color:var(--bad); font-weight:600; } .band-Medium { color:var(--warn); } .band-Low { color:var(--ok); }
+  #app { display:none; }
+  .small { font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Multi-Clinic Booking</h1><div class="tag">CAP 490 prototype · synthetic data only</div></div>
+  <div id="who" class="tag"></div>
+</header>
+<main>
+  <section class="card" id="login">
+    <h2>Sign in</h2>
+    <div class="row">
+      <div><label for="u">Username</label><input id="u" value="north.reception" autocomplete="username"></div>
+      <div><label for="p">Password</label><input id="p" type="password" autocomplete="current-password"></div>
+      <button id="loginBtn">Sign in</button>
+    </div>
+    <p class="small">The demo password was printed when you ran <code>python -m database.init_db</code> (also in <code>Source_Code/.local/demo_credentials.txt</code>).</p>
+    <div id="loginMsg" class="msg"></div>
+  </section>
+
+  <div id="app">
+    <section class="card">
+      <h2>1. Find a free slot <span class="kind k-book">booking operation</span></h2>
+      <div class="row">
+        <div><label for="clinic">Clinic</label><select id="clinic"></select></div>
+        <div><label for="day">Date</label><input id="day" type="date"></div>
+        <button id="findBtn" class="secondary">Show free slots</button>
+      </div>
+      <p class="small" id="slotInfo"></p>
+      <div class="slots" id="slots"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>2. Choose the patient</h2>
+        <div class="row">
+          <div style="flex:1"><label for="q">Search name, MRN or phone</label><input id="q" style="width:100%" placeholder="e.g. Gurung or SYN000123"></div>
+          <button id="searchBtn" class="secondary">Search</button>
+        </div>
+        <table><tbody id="patients"></tbody></table>
+        <details style="margin-top:10px"><summary class="small">Register a new (synthetic) patient</summary>
+          <div class="row" style="margin-top:8px">
+            <div><label>First name</label><input id="nf"></div><div><label>Last name</label><input id="nl"></div>
+            <div><label>Birth date</label><input id="nb" type="date"></div>
+            <div><label>Gender</label><select id="ng"><option>F</option><option>M</option></select></div>
+            <div><label>Phone</label><input id="np" placeholder="+000-555-0100"></div>
+            <button id="newBtn" class="secondary">Register</button>
+          </div>
+        </details>
+      </section>
+      <section class="card">
+        <h2>3. Book</h2>
+        <p id="summary" class="small">Select a slot and a patient.</p>
+        <button id="bookBtn" disabled>Book appointment</button>
+        <div id="bookMsg" class="msg"></div>
+        <p class="small">Booking never depends on the prediction. A risk score is calculated afterwards and shown for information only.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Appointments on this day <span class="kind k-book">booking operation</span> <span class="kind k-ml">risk = ML prediction</span></h2>
+      <table><thead><tr><th>Time</th><th>Clinician</th><th>Patient</th><th>Status</th><th>Risk</th><th></th></tr></thead><tbody id="appts"></tbody></table>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let token = null, slot = null, patient = null, risks = {};
+const show = (el, text, ok) => { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail || body));
+  return body;
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+$('loginBtn').onclick = async () => {
+  try {
+    const r = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username: $('u').value, password: $('p').value }) });
+    token = r.access_token;
+    $('who').textContent = `${r.user.full_name} · ${r.user.role.replace('_', ' ')}`;
+    $('login').style.display = 'none'; $('app').style.display = 'block';
+    const clinics = await api('/clinics');
+    const allowed = r.user.clinic_ids.length ? clinics.filter(c => r.user.clinic_ids.includes(c.clinic_id)) : clinics;
+    $('clinic').innerHTML = allowed.map(c => `<option value="${c.clinic_id}">${esc(c.name)}</option>`).join('');
+    const d = new Date(); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    $('day').value = d.toISOString().slice(0, 10);
+    await refresh();
+  } catch (e) { show($('loginMsg'), e.message, false); }
+};
+
+async function refresh() { await Promise.all([findSlots(), loadAppts()]); }
+
+async function findSlots() {
+  slot = null; updateSummary();
+  try {
+    const r = await api(`/availability?day=${$('day').value}&clinic_id=${$('clinic').value}`);
+    $('slotInfo').textContent = r.items.length ? `${r.items.length} free slots` : 'No free slots on this day (the clinic may be closed or full).';
+    $('slots').innerHTML = r.items.map(s => `<button class="slot" data-id="${s.slot_id}" data-label="${esc(s.start_time.slice(11))} · ${esc(s.clinician)}">${esc(s.start_time.slice(11))} ${esc(s.clinician)}</button>`).join('');
+    document.querySelectorAll('.slot').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.slot').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+      slot = { id: +b.dataset.id, label: b.dataset.label }; updateSummary();
+    });
+  } catch (e) { $('slotInfo').textContent = e.message; }
+}
+
+async function loadAppts() {
+  try {
+    const [a, c] = await Promise.all([
+      api(`/appointments?day=${$('day').value}&clinic_id=${$('clinic').value}`),
+      api(`/predictions/contact-list?day=${$('day').value}&clinic_id=${$('clinic').value}`).catch(() => ({ items: [] }))]);
+    risks = Object.fromEntries(c.items.map(i => [i.appointment_id, i]));
+    $('appts').innerHTML = a.items.filter(x => x.status !== 'cancelled').map(x => {
+      const r = risks[x.appointment_id];
+      const risk = r ? `<span class="band-${r.risk_band}" title="${esc(r.reasons)}">${Math.round(r.risk * 100)}% ${r.risk_band}</span>` : '<span class="small">-</span>';
+      const can = ['booked', 'confirmed'].includes(x.status);
+      return `<tr><td>${esc(x.start_time.slice(11))}</td><td>${esc(x.clinician)}</td><td>${esc(x.patient_name)} <span class="small">${esc(x.mrn)}</span></td>
+        <td>${esc(x.status)}</td><td>${risk}</td><td>${can ? `<button class="danger" data-cancel="${x.appointment_id}">Cancel</button>` : ''}</td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="small">No appointments.</td></tr>';
+    document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+      try { await api(`/appointments/${b.dataset.cancel}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled at reception' }) });
+            show($('bookMsg'), 'Appointment cancelled. The slot is free again.', true); await refresh(); }
+      catch (e) { show($('bookMsg'), e.message, false); }
+    });
+  } catch (e) { $('appts').innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+}
+
+$('searchBtn').onclick = async () => {
+  try {
+    const r = await api(`/patients?q=${encodeURIComponent($('q').value)}`);
+    $('patients').innerHTML = r.map(p => `<tr><td>${esc(p.first_name)} ${esc(p.last_name)}</td><td class="small">${esc(p.mrn)} · ${esc(p.birth_date)}</td>
+      <td><button class="secondary" data-p="${p.patient_id}" data-n="${esc(p.first_name)} ${esc(p.last_name)}">Select</button></td></tr>`).join('') || '<tr><td class="small">No match.</td></tr>';
+    document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { patient = { id: +b.dataset.p, name: b.dataset.n }; updateSummary(); });
+  } catch (e) { $('patients').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
+};
+
+$('newBtn').onclick = async () => {
+  const body = { first_name: $('nf').value, last_name: $('nl').value, birth_date: $('nb').value, gender: $('ng').value, phone: $('np').value || null };
+  try {
+    let p;
+    try { p = await api('/patients', { method: 'POST', body: JSON.stringify(body) }); }
+    catch (e) {
+      if (!e.message.startsWith('possible existing patient') || !confirm(e.message + '\n\nRegister as a NEW person anyway?')) throw e;
+      p = await api('/patients', { method: 'POST', body: JSON.stringify({ ...body, confirm_new_person: true }) });
+    }
+    patient = { id: p.patient_id, name: `${p.first_name} ${p.last_name}` }; updateSummary();
+    show($('bookMsg'), `Registered ${p.mrn}.`, true);
+  } catch (e) { show($('bookMsg'), e.message, false); }
+};
+
+function updateSummary() {
+  $('summary').textContent = slot && patient ? `${patient.name} → ${slot.label} on ${$('day').value}` : 'Select a slot and a patient.';
+  $('bookBtn').disabled = !(slot && patient);
+}
+
+$('bookBtn').onclick = async () => {
+  try {
+    const r = await api('/appointments', { method: 'POST', body: JSON.stringify({ slot_id: slot.id, patient_id: patient.id }) });
+    show($('bookMsg'), `Booked appointment #${r.appointment.appointment_id} (${r.prediction_status}).`, true);
+    await refresh();
+  } catch (e) { show($('bookMsg'), e.message, false); await findSlots(); }
+};
+$('findBtn').onclick = refresh; $('clinic').onchange = refresh; $('day').onchange = refresh;
+$('p').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+</script>
+</body>
+</html>

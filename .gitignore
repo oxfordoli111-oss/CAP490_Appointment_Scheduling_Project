@@ -1,0 +1,16 @@
+# secrets and machine-specific files
+.env
+Source_Code/.local/
+*.db
+*.db-wal
+*.db-shm
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+# editors / OS
+.DS_Store
+Thumbs.db

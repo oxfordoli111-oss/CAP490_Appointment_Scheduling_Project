@@ -1,0 +1,480 @@
+{
+  "generated": "2026-12-01",
+  "data": {
+    "rows": 109899,
+    "train_rows": 70865,
+    "calibration_rows": 12666,
+    "test_rows": 26368,
+    "train_range": [
+      "2016-04-29",
+      "2016-05-24"
+    ],
+    "calibration_range": [
+      "2016-05-25",
+      "2016-05-31"
+    ],
+    "test_range": [
+      "2016-06-01",
+      "2016-06-08"
+    ],
+    "no_show_rate": {
+      "train": 0.20936992873774077,
+      "calibration": 0.18995736617716721,
+      "test": 0.18412469660194175
+    }
+  },
+  "share_contacted": 0.25,
+  "features": [
+    "age_0_17",
+    "age_40_64",
+    "age_65_plus",
+    "lead_same_day",
+    "lead_1_2",
+    "lead_8_14",
+    "lead_15_30",
+    "lead_31_plus",
+    "wd_monday",
+    "wd_tuesday",
+    "wd_thursday",
+    "wd_friday",
+    "wd_saturday",
+    "female",
+    "hypertension",
+    "diabetes",
+    "alcoholism",
+    "handicap_any",
+    "prior_visits",
+    "prior_noshows",
+    "no_history"
+  ],
+  "models": {
+    "Rule: longest wait first": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.691545877727849,
+      "pr_auc": 0.28130268661682567,
+      "brier": null,
+      "mean_predicted": null,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.29277912621359226,
+        "recall": 0.39752832131822863,
+        "f1": 0.33720625491395123,
+        "confusion": {
+          "tp": 1930,
+          "fp": 4662,
+          "fn": 2925,
+          "tn": 16851
+        }
+      },
+      "calibration": null
+    },
+    "Logistic regression": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.7189382866863295,
+      "pr_auc": 0.31120096955878374,
+      "brier": 0.13852228624954055,
+      "mean_predicted": 0.21735884154578305,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.32418082524271846,
+        "recall": 0.4401647785787848,
+        "f1": 0.37337293614047345,
+        "confusion": {
+          "tp": 2137,
+          "fp": 4455,
+          "fn": 2718,
+          "tn": 17058
+        }
+      },
+      "calibration": [
+        {
+          "group": 1,
+          "n": 5274,
+          "mean_predicted": 0.03848398410076228,
+          "actual_rate": 0.02844141069397042
+        },
+        {
+          "group": 2,
+          "n": 5274,
+          "mean_predicted": 0.09402898641389151,
+          "actual_rate": 0.080773606370876
+        },
+        {
+          "group": 3,
+          "n": 5274,
+          "mean_predicted": 0.2354828625199244,
+          "actual_rate": 0.21331058020477817
+        },
+        {
+          "group": 4,
+          "n": 5273,
+          "mean_predicted": 0.3090293215381472,
+          "actual_rate": 0.27081357860800304
+        },
+        {
+          "group": 5,
+          "n": 5273,
+          "mean_predicted": 0.4098229277421188,
+          "actual_rate": 0.32732789683292246
+        }
+      ]
+    },
+    "Decision tree": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.7176812975824787,
+      "pr_auc": 0.306433043831165,
+      "brier": 0.137830103382844,
+      "mean_predicted": 0.21573187954876122,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.31932645631067963,
+        "recall": 0.43357363542739447,
+        "f1": 0.3677819516030401,
+        "confusion": {
+          "tp": 2105,
+          "fp": 4487,
+          "fn": 2750,
+          "tn": 17026
+        }
+      },
+      "calibration": [
+        {
+          "group": 1,
+          "n": 5274,
+          "mean_predicted": 0.03548939024155769,
+          "actual_rate": 0.025597269624573378
+        },
+        {
+          "group": 2,
+          "n": 5274,
+          "mean_predicted": 0.11225280234281791,
+          "actual_rate": 0.09556313993174062
+        },
+        {
+          "group": 3,
+          "n": 5274,
+          "mean_predicted": 0.23778720681321489,
+          "actual_rate": 0.19871065604854002
+        },
+        {
+          "group": 4,
+          "n": 5273,
+          "mean_predicted": 0.30899274725964326,
+          "actual_rate": 0.2721410961501991
+        },
+        {
+          "group": 5,
+          "n": 5273,
+          "mean_predicted": 0.38418687487554426,
+          "actual_rate": 0.3286554143751185
+        }
+      ]
+    },
+    "Random forest": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.7221549798907307,
+      "pr_auc": 0.3160780099487571,
+      "brier": 0.13692567642872308,
+      "mean_predicted": 0.212055517174833,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.32099514563106796,
+        "recall": 0.4358393408856849,
+        "f1": 0.36970385253778276,
+        "confusion": {
+          "tp": 2116,
+          "fp": 4476,
+          "fn": 2739,
+          "tn": 17037
+        }
+      },
+      "calibration": [
+        {
+          "group": 1,
+          "n": 5274,
+          "mean_predicted": 0.05075568333802749,
+          "actual_rate": 0.02464922260144103
+        },
+        {
+          "group": 2,
+          "n": 5274,
+          "mean_predicted": 0.11630047686694867,
+          "actual_rate": 0.08437618505877892
+        },
+        {
+          "group": 3,
+          "n": 5274,
+          "mean_predicted": 0.24055941751452586,
+          "actual_rate": 0.211224876753887
+        },
+        {
+          "group": 4,
+          "n": 5273,
+          "mean_predicted": 0.2929416475064994,
+          "actual_rate": 0.26796889816043995
+        },
+        {
+          "group": 5,
+          "n": 5273,
+          "mean_predicted": 0.3597637042805938,
+          "actual_rate": 0.33244832163853594
+        }
+      ]
+    },
+    "Gradient boosting": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.7264481376264575,
+      "pr_auc": 0.3268827139001054,
+      "brier": 0.13693211210459902,
+      "mean_predicted": 0.21572081209387423,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.3305521844660194,
+        "recall": 0.4488156539649846,
+        "f1": 0.38071110334585484,
+        "confusion": {
+          "tp": 2179,
+          "fp": 4413,
+          "fn": 2676,
+          "tn": 17100
+        }
+      },
+      "calibration": [
+        {
+          "group": 1,
+          "n": 5274,
+          "mean_predicted": 0.035338777484110434,
+          "actual_rate": 0.025597269624573378
+        },
+        {
+          "group": 2,
+          "n": 5274,
+          "mean_predicted": 0.10140647389381727,
+          "actual_rate": 0.08248009101251422
+        },
+        {
+          "group": 3,
+          "n": 5274,
+          "mean_predicted": 0.23866877746132395,
+          "actual_rate": 0.20762229806598406
+        },
+        {
+          "group": 4,
+          "n": 5273,
+          "mean_predicted": 0.3048308025488076,
+          "actual_rate": 0.2666413806182439
+        },
+        {
+          "group": 5,
+          "n": 5273,
+          "mean_predicted": 0.3984107649067322,
+          "actual_rate": 0.3383273278968329
+        }
+      ]
+    }
+  },
+  "calibration_fix": {
+    "method": "intercept shift fitted on the calibration week",
+    "delta": -0.2314286043167869,
+    "before": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.7189382866863295,
+      "pr_auc": 0.31120096955878374,
+      "brier": 0.13852228624954055,
+      "mean_predicted": 0.21735884154578305,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.32418082524271846,
+        "recall": 0.4401647785787848,
+        "f1": 0.37337293614047345,
+        "confusion": {
+          "tp": 2137,
+          "fp": 4455,
+          "fn": 2718,
+          "tn": 17058
+        }
+      },
+      "calibration": [
+        {
+          "group": 1,
+          "n": 5274,
+          "mean_predicted": 0.03848398410076228,
+          "actual_rate": 0.02844141069397042
+        },
+        {
+          "group": 2,
+          "n": 5274,
+          "mean_predicted": 0.09402898641389151,
+          "actual_rate": 0.080773606370876
+        },
+        {
+          "group": 3,
+          "n": 5274,
+          "mean_predicted": 0.2354828625199244,
+          "actual_rate": 0.21331058020477817
+        },
+        {
+          "group": 4,
+          "n": 5273,
+          "mean_predicted": 0.3090293215381472,
+          "actual_rate": 0.27081357860800304
+        },
+        {
+          "group": 5,
+          "n": 5273,
+          "mean_predicted": 0.4098229277421188,
+          "actual_rate": 0.32732789683292246
+        }
+      ]
+    },
+    "after": {
+      "n": 26368,
+      "base_rate": 0.18412469660194175,
+      "roc_auc": 0.7189382866863295,
+      "pr_auc": 0.31120096955878374,
+      "brier": 0.13699127679082487,
+      "mean_predicted": 0.18431576112814274,
+      "at_operating_point": {
+        "share_contacted": 0.25,
+        "precision": 0.32418082524271846,
+        "recall": 0.4401647785787848,
+        "f1": 0.37337293614047345,
+        "confusion": {
+          "tp": 2137,
+          "fp": 4455,
+          "fn": 2718,
+          "tn": 17058
+        }
+      },
+      "calibration": [
+        {
+          "group": 1,
+          "n": 5274,
+          "mean_predicted": 0.030789292028488263,
+          "actual_rate": 0.02844141069397042
+        },
+        {
+          "group": 2,
+          "n": 5274,
+          "mean_predicted": 0.07647590765535808,
+          "actual_rate": 0.080773606370876
+        },
+        {
+          "group": 3,
+          "n": 5274,
+          "mean_predicted": 0.1965174586840065,
+          "actual_rate": 0.21331058020477817
+        },
+        {
+          "group": 4,
+          "n": 5273,
+          "mean_predicted": 0.2620157952319098,
+          "actual_rate": 0.27081357860800304
+        },
+        {
+          "group": 5,
+          "n": 5273,
+          "mean_predicted": 0.3558276049567518,
+          "actual_rate": 0.32732789683292246
+        }
+      ]
+    }
+  },
+  "sms_ablation": {
+    "auc_without_sms": 0.7189382866863295,
+    "auc_with_sms": 0.7203357938961823
+  },
+  "fairness": {
+    "gender": [
+      {
+        "group": "Female",
+        "n": 17264,
+        "no_show_rate": 0.18240268767377202,
+        "flag_rate": 0.24704587581093604,
+        "recall": 0.44045728802794537,
+        "precision": 0.3252051582649472
+      },
+      {
+        "group": "Male",
+        "n": 9104,
+        "no_show_rate": 0.18739015817223198,
+        "flag_rate": 0.2556019332161687,
+        "recall": 0.4396248534583822,
+        "precision": 0.32230339492909327
+      }
+    ],
+    "age_band": [
+      {
+        "group": "0-17",
+        "n": 6484,
+        "no_show_rate": 0.20080197409006786,
+        "flag_rate": 0.3864898210980876,
+        "recall": 0.6098310291858678,
+        "precision": 0.31683958499600956
+      },
+      {
+        "group": "18-39",
+        "n": 7350,
+        "no_show_rate": 0.21578231292517006,
+        "flag_rate": 0.43210884353741497,
+        "recall": 0.680327868852459,
+        "precision": 0.339735516372796
+      },
+      {
+        "group": "40-64",
+        "n": 8931,
+        "no_show_rate": 0.1619079610345986,
+        "flag_rate": 0.08744821408576867,
+        "recall": 0.16182572614107885,
+        "precision": 0.29961587708066584
+      },
+      {
+        "group": "65+",
+        "n": 3603,
+        "no_show_rate": 0.14460172078823202,
+        "flag_rate": 0.035803497085761866,
+        "recall": 0.05758157389635317,
+        "precision": 0.23255813953488372
+      }
+    ],
+    "scholarship": [
+      {
+        "group": "No scholarship",
+        "n": 23813,
+        "no_show_rate": 0.1814555074959056,
+        "flag_rate": 0.24432032923193214,
+        "recall": 0.4255959268687804,
+        "precision": 0.3160880027500859
+      },
+      {
+        "group": "Scholarship",
+        "n": 2555,
+        "no_show_rate": 0.20900195694716242,
+        "flag_rate": 0.30293542074363994,
+        "recall": 0.5580524344569289,
+        "precision": 0.3850129198966408
+      }
+    ],
+    "clinic_location_summary": {
+      "locations_with_300_plus_test_rows": 33,
+      "recall_min": 0.2736842105263158,
+      "recall_max": 0.6164383561643836,
+      "flag_rate_min": 0.1618705035971223,
+      "flag_rate_max": 0.38235294117647056
+    }
+  },
+  "deployed_model": {
+    "version": "noshow_logistic_v1",
+    "trained_on": "Medical Appointment No Shows (Hoppen, n.d.), 2016-04-29 to 2016-05-31",
+    "bands": {
+      "high_from": 0.2695986039010977,
+      "medium_from": 0.2016387744217368
+    }
+  }
+}
