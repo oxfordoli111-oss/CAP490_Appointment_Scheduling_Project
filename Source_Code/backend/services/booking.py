@@ -200,7 +200,7 @@ def record_outcome(conn, user: dict, appointment_id: int, outcome: str, now: str
 def list_appointments(conn, user: dict, day: str, clinic_id: int | None = None, status: str | None = None) -> list[dict]:
     require(user, "view_appointments")
     _check_day(day)
-    sql = """SELECT a.appointment_id, a.status, a.clinic_id, cl.name AS clinic, s.start_time, s.end_time,
+    sql = """SELECT a.appointment_id, a.status, a.booked_at, a.clinic_id, cl.name AS clinic, s.start_time, s.end_time,
                     c.full_name AS clinician, a.patient_id, p.mrn, p.first_name || ' ' || p.last_name AS patient_name
              FROM appointments a JOIN slots s USING (slot_id) JOIN clinicians c USING (clinician_id)
              JOIN clinics cl ON cl.clinic_id = a.clinic_id JOIN patients p USING (patient_id)

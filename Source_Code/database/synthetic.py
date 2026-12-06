@@ -13,6 +13,8 @@ from datetime import date, datetime, timedelta
 import numpy as np
 import pandas as pd
 
+import config
+
 
 CLINICS = [("NOR", "North Clinic", 4), ("CEN", "Central Clinic", 5), ("EAS", "East Clinic", 3), ("SOU", "South Clinic", 3)]
 SPECIALTIES = ["General practice", "Paediatrics", "Internal medicine", "Women's health"]
@@ -66,7 +68,7 @@ def generate(conn, model, today: date | None = None, weeks_back: int = 16, weeks
              n_patients: int = 2400, seed: int = 42) -> dict:
     rng = random.Random(seed)
     np_rng = np.random.default_rng(seed)
-    today = today or date.today()
+    today = today or config.today()
     now = datetime.combine(today, datetime.min.time()).replace(hour=8)
     stamp = now.strftime("%Y-%m-%d %H:%M")
 

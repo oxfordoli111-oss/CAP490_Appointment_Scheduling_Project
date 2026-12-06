@@ -29,6 +29,10 @@
   .slots { display:flex; flex-wrap:wrap; gap:6px; max-height:260px; overflow:auto; }
   .slot { background:#eef3fb; color:var(--ink); border-color:#c8d6ee; font-size:13px; }
   .slot.sel { background:var(--accent); color:#fff; }
+  tr.sel td { background:#e8f5ee; font-weight:600; }
+  button.picked { background:var(--ok); border-color:var(--ok); color:#fff; }
+  button:not(:disabled):hover { filter:brightness(0.93); }
+  button:not(:disabled):active { transform:scale(0.96); }
   .msg { padding:10px 12px; border-radius:6px; font-size:14px; margin-top:10px; display:none; }
   .msg.ok { display:block; background:#e8f5ee; color:var(--ok); }
   .msg.err { display:block; background:#fdeceb; color:var(--bad); }
@@ -42,7 +46,11 @@
 <body>
 <header>
   <div><h1>Multi-Clinic Booking</h1><div class="tag">CAP 490 prototype · synthetic data only</div></div>
-  <div id="who" class="tag"></div>
+  <div class="row" style="align-items:center">
+    <span id="updated" class="tag"></span>
+    <button id="refreshBtn" class="secondary" style="display:none" title="Reload free slots and appointments">↻ Refresh</button>
+    <div id="who" class="tag"></div>
+  </div>
 </header>
 <main>
   <section class="card" id="login">
@@ -63,6 +71,7 @@
         <div><label for="clinic">Clinic</label><select id="clinic"></select></div>
         <div><label for="day">Date</label><input id="day" type="date"></div>
         <button id="findBtn" class="secondary">Show free slots</button>
+        <div><div id="dayLabel" style="font-weight:600"></div><div id="tz" class="small"></div></div>
       </div>
       <p class="small" id="slotInfo"></p>
       <div class="slots" id="slots"></div>
@@ -97,13 +106,31 @@
 
     <section class="card">
       <h2>Appointments on this day <span class="kind k-book">booking operation</span> <span class="kind k-ml">risk = ML prediction</span></h2>
-      <table><thead><tr><th>Time</th><th>Clinician</th><th>Patient</th><th>Status</th><th>Risk</th><th></th></tr></thead><tbody id="appts"></tbody></table>
+      <div class="row" style="margin-bottom:8px">
+        <div style="flex:1;min-width:220px"><label for="af">Filter by patient name, MRN or clinician</label><input id="af" style="width:100%" placeholder="e.g. Basnet or SYN002401"></div>
+        <div><label for="asort">Sort by</label><select id="asort">
+          <option value="time">Appointment time</option>
+          <option value="patient">Patient name (A–Z)</option>
+          <option value="clinician">Clinician (A–Z)</option>
+          <option value="recent">Most recently booked</option>
+          <option value="riskdesc">Risk (high → low)</option>
+          <option value="riskasc">Risk (low → high)</option>
+        </select></div>
+        <div><label for="aband">Risk</label><select id="aband">
+          <option value="">All</option><option>High</option><option>Medium</option><option>Low</option>
+        </select></div>
+        <div><label for="astatus">Status</label><select id="astatus">
+          <option value="">All</option><option>booked</option><option>confirmed</option>
+        </select></div>
+      </div>
+      <p class="small" id="apptInfo"></p>
+      <table><thead><tr><th>Time</th><th>Clinician</th><th>Patient</th><th>Status</th><th>Risk</th><th>Booked</th><th></th></tr></thead><tbody id="appts"></tbody></table>
     </section>
   </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let token = null, slot = null, patient = null, risks = {};
+let token = null, slot = null, patient = null, appts = [];
 const show = (el, text, ok) => { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); };
 
 async function api(path, opts = {}) {
@@ -119,17 +146,37 @@ $('loginBtn').onclick = async () => {
     const r = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username: $('u').value, password: $('p').value }) });
     token = r.access_token;
     $('who').textContent = `${r.user.full_name} · ${r.user.role.replace('_', ' ')}`;
-    $('login').style.display = 'none'; $('app').style.display = 'block';
+    $('login').style.display = 'none'; $('app').style.display = 'block'; $('refreshBtn').style.display = '';
     const clinics = await api('/clinics');
     const allowed = r.user.clinic_ids.length ? clinics.filter(c => r.user.clinic_ids.includes(c.clinic_id)) : clinics;
     $('clinic').innerHTML = allowed.map(c => `<option value="${c.clinic_id}">${esc(c.name)}</option>`).join('');
-    const d = new Date(); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    // Default to the next weekday after "today" on the clinic clock (sent by the server, Nepal time),
+    // so the booking page and the dashboard always start on the same day.
+    const [y, m, dd] = r.today.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1, dd + 1));
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
     $('day').value = d.toISOString().slice(0, 10);
+    $('tz').textContent = `Clinic time zone: ${r.timezone}`;
+    showDayLabel();
     await refresh();
   } catch (e) { show($('loginMsg'), e.message, false); }
 };
 
-async function refresh() { await Promise.all([findSlots(), loadAppts()]); }
+async function refresh() {
+  await Promise.all([findSlots(), loadAppts()]);
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+$('refreshBtn').onclick = async () => {
+  const b = $('refreshBtn'); b.disabled = true; b.textContent = '↻ Refreshing…';
+  // Start the page fresh (as after signing in), but keep the session, clinic and date.
+  patient = null;
+  ['q', 'af', 'nf', 'nl', 'nb', 'np'].forEach(id => $(id).value = '');
+  $('asort').value = 'time'; $('aband').value = ''; $('astatus').value = '';
+  $('patients').innerHTML = '';
+  $('bookMsg').className = 'msg'; $('bookMsg').textContent = '';
+  document.querySelector('details').open = false;
+  try { await refresh(); } finally { b.disabled = false; b.textContent = '↻ Refresh'; }
+};
 
 async function findSlots() {
   slot = null; updateSummary();
@@ -149,28 +196,61 @@ async function loadAppts() {
     const [a, c] = await Promise.all([
       api(`/appointments?day=${$('day').value}&clinic_id=${$('clinic').value}`),
       api(`/predictions/contact-list?day=${$('day').value}&clinic_id=${$('clinic').value}`).catch(() => ({ items: [] }))]);
-    risks = Object.fromEntries(c.items.map(i => [i.appointment_id, i]));
-    $('appts').innerHTML = a.items.filter(x => x.status !== 'cancelled').map(x => {
-      const r = risks[x.appointment_id];
-      const risk = r ? `<span class="band-${r.risk_band}" title="${esc(r.reasons)}">${Math.round(r.risk * 100)}% ${r.risk_band}</span>` : '<span class="small">-</span>';
-      const can = ['booked', 'confirmed'].includes(x.status);
-      return `<tr><td>${esc(x.start_time.slice(11))}</td><td>${esc(x.clinician)}</td><td>${esc(x.patient_name)} <span class="small">${esc(x.mrn)}</span></td>
-        <td>${esc(x.status)}</td><td>${risk}</td><td>${can ? `<button class="danger" data-cancel="${x.appointment_id}">Cancel</button>` : ''}</td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="small">No appointments.</td></tr>';
-    document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
-      try { await api(`/appointments/${b.dataset.cancel}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled at reception' }) });
-            show($('bookMsg'), 'Appointment cancelled. The slot is free again.', true); await refresh(); }
-      catch (e) { show($('bookMsg'), e.message, false); }
-    });
-  } catch (e) { $('appts').innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+    const risks = Object.fromEntries(c.items.map(i => [i.appointment_id, i]));
+    appts = a.items.filter(x => x.status !== 'cancelled').map(x => ({ ...x, r: risks[x.appointment_id] || null }));
+    renderAppts();
+  } catch (e) { appts = []; $('apptInfo').textContent = ''; $('appts').innerHTML = `<tr><td colspan="7">${esc(e.message)}</td></tr>`; }
 }
+
+const SORTS = {
+  time:      (a, b) => a.start_time.localeCompare(b.start_time),
+  patient:   (a, b) => a.patient_name.localeCompare(b.patient_name) || a.start_time.localeCompare(b.start_time),
+  clinician: (a, b) => a.clinician.localeCompare(b.clinician) || a.start_time.localeCompare(b.start_time),
+  recent:    (a, b) => (b.booked_at || '').localeCompare(a.booked_at || ''),
+  riskdesc:  (a, b) => (b.r ? b.r.risk : -1) - (a.r ? a.r.risk : -1),
+  riskasc:   (a, b) => (a.r ? a.r.risk : 2) - (b.r ? b.r.risk : 2),
+};
+
+function renderAppts() {
+  const q = $('af').value.trim().toLowerCase(), band = $('aband').value, status = $('astatus').value;
+  const list = appts.filter(x => (!q || (x.patient_name + ' ' + x.mrn + ' ' + x.clinician).toLowerCase().includes(q))
+                              && (!band || (x.r && x.r.risk_band === band))
+                              && (!status || x.status === status))
+                    .sort(SORTS[$('asort').value]);
+  $('appts').innerHTML = list.map(x => {
+    const risk = x.r ? `<span class="band-${x.r.risk_band}" title="${esc(x.r.reasons)}">${Math.round(x.r.risk * 100)}% ${x.r.risk_band}</span>` : '<span class="small">-</span>';
+    const can = ['booked', 'confirmed'].includes(x.status);
+    const mine = patient && x.patient_id === patient.id;
+    return `<tr class="${mine ? 'sel' : ''}"><td>${esc(x.start_time.slice(11))}</td><td>${esc(x.clinician)}</td><td>${esc(x.patient_name)} <span class="small">${esc(x.mrn)}</span></td>
+      <td>${esc(x.status)}</td><td>${risk}</td><td class="small">${esc((x.booked_at || '').slice(0, 16))}</td>
+      <td>${can ? `<button class="danger" data-cancel="${x.appointment_id}">Cancel</button>` : ''}</td></tr>`;
+  }).join('') || `<tr><td colspan="7" class="small">${appts.length ? 'No appointments match these filters.' : 'No appointments.'}</td></tr>`;
+
+  const count = b => appts.filter(x => x.r && x.r.risk_band === b).length;
+  const filtered = q || band || status;
+  const mine = patient && appts.some(x => x.patient_id === patient.id);
+  $('apptInfo').textContent = (filtered ? `Showing ${list.length} of ${appts.length} appointments.` : `${appts.length} appointments.`)
+    + ` High ${count('High')} · Medium ${count('Medium')} · Low ${count('Low')}.`
+    + (patient ? (mine ? ` ${patient.name}'s booking is highlighted in green.` : ` ${patient.name} has no booking on this day at this clinic.`) : '');
+
+  document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    try { await api(`/appointments/${b.dataset.cancel}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled at reception' }) });
+          show($('bookMsg'), 'Appointment cancelled. The slot is free again.', true); await refresh(); }
+    catch (e) { show($('bookMsg'), e.message, false); }
+  });
+}
+['af', 'asort', 'aband', 'astatus'].forEach(id => $(id).addEventListener(id === 'af' ? 'input' : 'change', renderAppts));
 
 $('searchBtn').onclick = async () => {
   try {
     const r = await api(`/patients?q=${encodeURIComponent($('q').value)}`);
     $('patients').innerHTML = r.map(p => `<tr><td>${esc(p.first_name)} ${esc(p.last_name)}</td><td class="small">${esc(p.mrn)} · ${esc(p.birth_date)}</td>
       <td><button class="secondary" data-p="${p.patient_id}" data-n="${esc(p.first_name)} ${esc(p.last_name)}">Select</button></td></tr>`).join('') || '<tr><td class="small">No match.</td></tr>';
-    document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { patient = { id: +b.dataset.p, name: b.dataset.n }; updateSummary(); });
+    document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-p]').forEach(x => { x.textContent = 'Select'; x.className = 'secondary'; x.closest('tr').classList.remove('sel'); });
+      b.textContent = '✓ Selected'; b.className = 'picked'; b.closest('tr').classList.add('sel');
+      patient = { id: +b.dataset.p, name: b.dataset.n }; updateSummary(); renderAppts();
+    });
   } catch (e) { $('patients').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
 };
 
@@ -183,13 +263,14 @@ $('newBtn').onclick = async () => {
       if (!e.message.startsWith('possible existing patient') || !confirm(e.message + '\n\nRegister as a NEW person anyway?')) throw e;
       p = await api('/patients', { method: 'POST', body: JSON.stringify({ ...body, confirm_new_person: true }) });
     }
-    patient = { id: p.patient_id, name: `${p.first_name} ${p.last_name}` }; updateSummary();
+    patient = { id: p.patient_id, name: `${p.first_name} ${p.last_name}` }; updateSummary(); renderAppts();
     show($('bookMsg'), `Registered ${p.mrn}.`, true);
   } catch (e) { show($('bookMsg'), e.message, false); }
 };
 
 function updateSummary() {
-  $('summary').textContent = slot && patient ? `${patient.name} → ${slot.label} on ${$('day').value}` : 'Select a slot and a patient.';
+  $('summary').textContent = slot && patient ? `${patient.name} → ${slot.label} on ${$('day').value}`
+    : `Slot: ${slot ? slot.label : 'not selected'} · Patient: ${patient ? patient.name : 'not selected'}`;
   $('bookBtn').disabled = !(slot && patient);
 }
 
@@ -200,7 +281,14 @@ $('bookBtn').onclick = async () => {
     await refresh();
   } catch (e) { show($('bookMsg'), e.message, false); await findSlots(); }
 };
-$('findBtn').onclick = refresh; $('clinic').onchange = refresh; $('day').onchange = refresh;
+// Spell the chosen date out ("Tue, 8 Dec 2026") so it cannot be misread as 12 August.
+function showDayLabel() {
+  const v = $('day').value;
+  $('dayLabel').textContent = v ? new Date(v + 'T00:00:00Z').toLocaleDateString('en-GB',
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
+}
+$('findBtn').onclick = refresh; $('clinic').onchange = refresh;
+$('day').onchange = () => { showDayLabel(); refresh(); };
 $('p').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 </script>
 </body>

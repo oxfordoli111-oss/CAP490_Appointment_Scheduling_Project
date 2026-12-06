@@ -60,7 +60,7 @@ def current_user(authorization: str = Header(default="")) -> dict:
 # ---------------------------------------------------------------- pages and health
 @app.get("/", include_in_schema=False)
 def booking_page():
-    return FileResponse(FRONTEND / "index.html")
+    return FileResponse(FRONTEND / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
@@ -82,6 +82,7 @@ def login(body: schemas.LoginRequest, conn=Depends(get_conn)):
     u["clinic_ids"] = [r["clinic_id"] for r in db.rows(conn, "SELECT clinic_id FROM user_clinics WHERE user_id = ?", (u["user_id"],))]
     audit.log(conn, u["user_id"], "login", "user", u["user_id"])
     return {"access_token": create_token(u), "token_type": "bearer",
+            "today": config.today().isoformat(), "timezone": config.TIMEZONE,   # clinic clock, shared by all pages
             "user": {"username": u["username"], "full_name": u["full_name"], "role": u["role"], "clinic_ids": u["clinic_ids"]}}
 
 

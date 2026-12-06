@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
 from typing import Iterator
 
@@ -19,7 +18,7 @@ TIME_FMT = "%Y-%m-%d %H:%M"
 
 
 def now_str() -> str:
-    return datetime.now().strftime(TIME_FMT)
+    return config.now().strftime(TIME_FMT)
 
 
 def connect(db_path: Path | str | None = None) -> sqlite3.Connection:

@@ -88,7 +88,7 @@ def contact_list(conn, user: dict, day: str, clinic_id: int | None = None, share
     share = config.CONTACT_SHARE if share is None else share
     if not 0 < share <= 1:
         raise ValidationFailed("share must be between 0 and 1")
-    sql = """SELECT a.appointment_id, a.status, cl.name AS clinic, a.clinic_id, s.start_time, c.full_name AS clinician,
+    sql = """SELECT a.appointment_id, a.status, a.booked_at, cl.name AS clinic, a.clinic_id, s.start_time, c.full_name AS clinician,
                     p.mrn, p.first_name || ' ' || p.last_name AS patient_name, p.phone, p.sms_opt_in,
                     pr.risk, pr.risk_band, pr.reasons, pr.model_version, pr.scored_at
              FROM appointments a JOIN slots s USING (slot_id) JOIN clinicians c USING (clinician_id)

@@ -6,8 +6,8 @@ import pandas as pd
 from backend.security import check_clinic, clinic_scope, require
 from backend.services import audit
 from backend.services.errors import ValidationFailed
-from datetime import datetime
 
+import config
 from database.db import now_str, rows, transaction
 from forecasting.methods import DEFAULT_METHOD, METHODS, forecast, holdout_test
 
@@ -33,7 +33,7 @@ def run_forecasts(conn, user: dict | None, horizon: int = 10, method: str = DEFA
     if not 1 <= horizon <= 30:
         raise ValidationFailed("horizon must be 1-30 business days")
     today = today or now_str()[:10]
-    stamp = datetime.now().isoformat(sep=" ", timespec="microseconds")   # unique per run
+    stamp = config.now().isoformat(sep=" ", timespec="microseconds")   # unique per run
     out = []
     with transaction(conn):
         for c in rows(conn, "SELECT clinic_id FROM clinics"):

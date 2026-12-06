@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import os
 import secrets
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 SOURCE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SOURCE_DIR.parent
@@ -43,6 +45,20 @@ PUBLIC_DATA_PATH = _path_setting("PUBLIC_DATA_PATH", PROJECT_DIR / "Dataset" / "
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 TOKEN_HOURS = float(os.environ.get("TOKEN_HOURS", "8"))
 CONTACT_SHARE = float(os.environ.get("CONTACT_SHARE", "0.25"))   # share of bookings staff can contact
+# Clinic time zone. Every "now" and "today" (booking page, API, dashboard) uses this,
+# whatever the computer's own clock is set to.
+TIMEZONE = os.environ.get("TIMEZONE", "Asia/Kathmandu").strip() or "Asia/Kathmandu"
+_TZ = ZoneInfo(TIMEZONE)
+
+
+def now() -> datetime:
+    """Current clinic-local time (naive, so it compares with the stored 'YYYY-MM-DD HH:MM' strings)."""
+    return datetime.now(_TZ).replace(tzinfo=None)
+
+
+def today() -> date:
+    """Current clinic-local date."""
+    return now().date()
 
 
 def get_secret_key() -> str:

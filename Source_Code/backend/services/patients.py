@@ -1,8 +1,9 @@
 """Master patient index: register and search patients (synthetic data only in this prototype)."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 
+import config
 from backend.security import require
 from backend.services import audit
 from backend.services.errors import Conflict, ValidationFailed
@@ -20,7 +21,7 @@ def _validate(p: dict) -> dict:
         bd = datetime.strptime(str(p.get("birth_date")), "%Y-%m-%d").date()
     except ValueError:
         raise ValidationFailed("birth_date must be YYYY-MM-DD")
-    if bd > date.today() or bd.year < date.today().year - 110:
+    if bd > config.today() or bd.year < config.today().year - 110:
         raise ValidationFailed("birth_date is not plausible")
     out["birth_date"] = bd.isoformat()
     g = str(p.get("gender", "")).upper()[:1]
