@@ -6,8 +6,10 @@
 - About 500 MB of disk space for packages
 
 ## 1. Open the project
-1. Unzip `CAP490_Appointment_Scheduling_Project.zip`.
-2. In VS Code: **File → Open Folder…** and choose the `CAP490_Appointment_Scheduling_Project` folder (the one containing `requirements.txt`).
+1. Unzip `Appointment_Scheduling_Project.zip`.
+2. In VS Code: **File → Open Folder…** and choose the `Appointment_Scheduling_Project` folder (the one containing `requirements.txt`).
+
+> If you rename or move the project folder after creating `.venv`, the virtual environment stops working (`Fatal error in launcher: Unable to create process`). Delete `.venv` and repeat step 2.
 
 ## 2. Create a virtual environment and install packages
 Open **Terminal → New Terminal** and run:
@@ -76,4 +78,5 @@ If you retrain, run `python -m database.init_db --reset` afterwards so the store
 | `ModuleNotFoundError: No module named 'config'` | Run commands from the `Source_Code` folder |
 | Dashboard: `Cannot reach the API` | Start step 6 first; check `API_BASE_URL` in `.env` |
 | `401 token expired` | Sign in again (tokens last 8 hours) |
+| `Fatal error in launcher: Unable to create process` | The project folder was renamed or moved. Delete `.venv` and repeat step 2 |
 | No free slots | The demo data cover 3 weeks ahead of the day you created the database; weekends are closed. Recreate the database with `--reset` |
