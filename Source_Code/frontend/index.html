@@ -39,6 +39,7 @@
   .kind { display:inline-block; font-size:11px; padding:2px 6px; border-radius:4px; margin-left:6px; vertical-align:middle; }
   .k-book { background:#e8f5ee; color:var(--ok); } .k-ml { background:#fff4e0; color:var(--warn); }
   .band-High { color:var(--bad); font-weight:600; } .band-Medium { color:var(--warn); } .band-Low { color:var(--ok); }
+  .st-ready, .st-registered { color:var(--ok); font-weight:600; } .st-duplicate { color:var(--warn); font-weight:600; } .st-error { color:var(--bad); font-weight:600; }
   #app { display:none; }
   .small { font-size:12px; color:var(--muted); }
 </style>
@@ -93,6 +94,16 @@
             <div><label>Phone</label><input id="np" placeholder="+000-555-0100"></div>
             <button id="newBtn" class="secondary">Register</button>
           </div>
+        </details>
+        <details style="margin-top:10px"><summary class="small">Upload many patients from Excel</summary>
+          <p class="small">1. Download the template and fill in one patient per row (synthetic data only, up to 500). 2. Choose the file; every row is checked and nothing is saved yet. 3. Import the rows that are ready.</p>
+          <div class="row">
+            <button id="tplBtn" class="secondary">Download template</button>
+            <div style="flex:1;min-width:220px"><label for="xlFile">Excel file (.xlsx)</label><input id="xlFile" type="file" accept=".xlsx" style="width:100%"></div>
+            <button id="importBtn" disabled>Import patients</button>
+          </div>
+          <div id="importMsg" class="msg" role="status"></div>
+          <div style="max-height:260px;overflow:auto;margin-top:8px"><table><tbody id="importRows"></tbody></table></div>
         </details>
       </section>
       <section class="card">
@@ -174,7 +185,8 @@ $('refreshBtn').onclick = async () => {
   $('asort').value = 'time'; $('aband').value = ''; $('astatus').value = '';
   $('patients').innerHTML = '';
   $('bookMsg').className = 'msg'; $('bookMsg').textContent = '';
-  document.querySelector('details').open = false;
+  clearImport(); $('xlFile').value = '';
+  document.querySelectorAll('details').forEach(d => d.open = false);
   try { await refresh(); } finally { b.disabled = false; b.textContent = '↻ Refresh'; }
 };
 
@@ -243,7 +255,11 @@ function renderAppts() {
 
 $('searchBtn').onclick = async () => {
   try {
-    const r = await api(`/patients?q=${encodeURIComponent($('q').value)}`);
+    showPatients(await api(`/patients?q=${encodeURIComponent($('q').value)}`));
+  } catch (e) { $('patients').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
+};
+
+function showPatients(r) {
     $('patients').innerHTML = r.map(p => `<tr><td>${esc(p.first_name)} ${esc(p.last_name)}</td><td class="small">${esc(p.mrn)} · ${esc(p.birth_date)}</td>
       <td><button class="secondary" data-p="${p.patient_id}" data-n="${esc(p.first_name)} ${esc(p.last_name)}">Select</button></td></tr>`).join('') || '<tr><td class="small">No match.</td></tr>';
     document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
@@ -251,7 +267,53 @@ $('searchBtn').onclick = async () => {
       b.textContent = '✓ Selected'; b.className = 'picked'; b.closest('tr').classList.add('sel');
       patient = { id: +b.dataset.p, name: b.dataset.n }; updateSummary(); renderAppts();
     });
-  } catch (e) { $('patients').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
+}
+
+// ---- Upload many patients: check the file first, then import the rows that passed.
+let importFile = null;
+const plural = n => `${n} patient${n === 1 ? '' : 's'}`;
+function clearImport() {
+  importFile = null; $('importBtn').disabled = true; $('importBtn').textContent = 'Import patients';
+  $('importMsg').className = 'msg'; $('importMsg').textContent = ''; $('importRows').innerHTML = '';
+}
+const sendImport = (file, checkOnly) => api(`/patients/import?check_only=${checkOnly}`,
+  { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } });
+function showImport(r) {
+  const label = { ready: 'Ready', registered: 'Registered', duplicate: 'Skipped: duplicate', error: 'Skipped: error' };
+  $('importRows').innerHTML = r.rows.map(x => `<tr><td class="small">Row ${x.row}</td><td>${esc(x.name) || '-'}</td>
+    <td><span class="st-${x.status}">${label[x.status]}</span><div class="small">${esc(x.patient ? x.patient.mrn : x.message)}</div></td></tr>`).join('');
+  const skipped = r.duplicates + r.errors ? ` Skipped: ${r.duplicates} possible duplicate, ${r.errors} with errors.` : '';
+  show($('importMsg'), (r.check_only ? `${r.accepted} of ${plural(r.total)} ready to import. Nothing is saved yet.` : `Registered ${plural(r.accepted)}.`) + skipped, r.accepted > 0);
+}
+$('tplBtn').onclick = async () => {
+  try {
+    const res = await fetch('/patients/import-template', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error((await res.json()).detail);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await res.blob()); a.download = 'patient_upload_template.xlsx'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) { show($('importMsg'), e.message, false); }
+};
+$('xlFile').onchange = async () => {
+  clearImport();
+  const file = $('xlFile').files[0];
+  if (!file) return;
+  try {
+    const r = await sendImport(file, true);
+    if ($('xlFile').files[0] !== file) return;      // another file was chosen meanwhile
+    showImport(r);
+    if (r.accepted) { importFile = file; $('importBtn').disabled = false; $('importBtn').textContent = `Import ${plural(r.accepted)}`; }
+  } catch (e) { show($('importMsg'), e.message, false); }
+};
+$('importBtn').onclick = async () => {
+  const file = importFile;
+  importFile = null; $('importBtn').disabled = true;  // one click, one import
+  try {
+    const r = await sendImport(file, false);
+    showImport(r); $('importBtn').textContent = 'Import patients';
+    showPatients(r.rows.filter(x => x.patient).map(x => x.patient));   // ready to select and book
+  } catch (e) { show($('importMsg'), e.message, false); }
+  $('xlFile').value = '';                             // so the same file can be chosen again after fixing it
 };
 
 $('newBtn').onclick = async () => {

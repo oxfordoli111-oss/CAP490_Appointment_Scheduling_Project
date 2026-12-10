@@ -17,14 +17,14 @@ from typing import Iterator
 
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 import config
 from backend import schemas
 from backend.security import create_token, require, verify_password, verify_token
-from backend.services import audit, booking, forecasting_service, patients, predictions, reports, staffing
-from backend.services.errors import ServiceError, Unauthorized
+from backend.services import audit, booking, forecasting_service, patient_import, patients, predictions, reports, staffing
+from backend.services.errors import ServiceError, Unauthorized, ValidationFailed
 from database import db
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -123,6 +123,30 @@ def create_patient(body: schemas.PatientCreate, conn=Depends(get_conn), user=Dep
     data = body.model_dump()
     force = data.pop("confirm_new_person")
     return patients.create_patient(conn, user, data, allow_possible_duplicate=force)
+
+
+async def uploaded_file(request: Request) -> bytes:
+    """Read the raw request body, stopping as soon as it passes the size limit."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > patient_import.MAX_BYTES:
+            raise ValidationFailed("the file is larger than 2 MB")
+    return bytes(data)
+
+
+@app.get("/patients/import-template")
+def patient_import_template(user=Depends(current_user)):
+    require(user, "create_patient")
+    return Response(patient_import.template(), media_type=patient_import.XLSX_TYPE,
+                    headers={"Content-Disposition": 'attachment; filename="patient_upload_template.xlsx"'})
+
+
+@app.post("/patients/import")
+def import_patients(check_only: bool = True, user=Depends(current_user), conn=Depends(get_conn),
+                    content: bytes = Depends(uploaded_file)):
+    """Body = the .xlsx file itself. check_only=true previews the result without saving anything."""
+    return patient_import.import_patients(conn, user, content, check_only)
 
 
 @app.get("/appointments")

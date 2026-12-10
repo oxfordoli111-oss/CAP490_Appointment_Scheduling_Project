@@ -80,3 +80,22 @@ def test_validation_errors(client):
     h = login(client, "north.reception")
     assert client.get("/availability", params={"day": "June 3"}, headers=h).status_code == 422
     assert client.post("/appointments", json={"slot_id": -1, "patient_id": 1}, headers=h).status_code == 422
+
+
+def test_patient_excel_upload(client):
+    import io
+    from openpyxl import load_workbook
+    assert client.get("/patients/import-template").status_code == 401
+    assert client.post("/patients/import", content=b"x").status_code == 401
+    h = login(client, "north.reception")
+    wb = load_workbook(io.BytesIO(client.get("/patients/import-template", headers=h).content))
+    for i, v in enumerate(["Mina", "Uploadson", "2001-02-03", "F"], start=1):
+        wb["Patients"].cell(2, i, v)
+    out = io.BytesIO()
+    wb.save(out)
+    assert client.post("/patients/import", content=out.getvalue(), headers=h).json()["check_only"] is True
+    assert client.get("/patients", params={"q": "Uploadson"}, headers=h).json() == []
+    r = client.post("/patients/import", params={"check_only": False}, content=out.getvalue(), headers=h)
+    assert r.status_code == 200 and r.json()["accepted"] == 1
+    assert len(client.get("/patients", params={"q": "Uploadson"}, headers=h).json()) == 1
+    assert client.post("/patients/import", content=b"x" * (2 * 1024 * 1024 + 1), headers=h).status_code == 422

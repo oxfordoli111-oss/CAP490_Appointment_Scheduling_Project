@@ -10,7 +10,7 @@ from backend.services.errors import Conflict, ValidationFailed
 from database.db import now_str, one, rows, transaction
 
 
-def _validate(p: dict) -> dict:
+def validate_patient(p: dict) -> dict:
     out = {}
     for f in ("first_name", "last_name"):
         v = str(p.get(f, "")).strip()
@@ -47,24 +47,29 @@ def possible_matches(conn, first_name: str, last_name: str, birth_date: str, pho
                          LIMIT 10""", (last_name, birth_date, phone, phone))
 
 
+def insert_patient(conn, user: dict, p: dict, source: str | None = None) -> dict:
+    """Save one validated patient. Call inside a transaction, after the duplicate check."""
+    next_no = one(conn, "SELECT COALESCE(MAX(patient_id), 0) + 1 AS n FROM patients")["n"]
+    mrn = f"SYN{next_no:06d}"
+    cur = conn.execute("""INSERT INTO patients (mrn, first_name, last_name, birth_date, gender, phone, sms_opt_in,
+                          hypertension, diabetes, alcoholism, handicap, created_at)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       (mrn, p["first_name"], p["last_name"], p["birth_date"], p["gender"], p["phone"], p["sms_opt_in"],
+                        p["hypertension"], p["diabetes"], p["alcoholism"], p["handicap"], now_str()))
+    audit.log(conn, user["user_id"], "create", "patient", cur.lastrowid, {"mrn": mrn, **({"source": source} if source else {})})
+    return one(conn, "SELECT * FROM patients WHERE patient_id = ?", (cur.lastrowid,))
+
+
 def create_patient(conn, user: dict, data: dict, allow_possible_duplicate: bool = False) -> dict:
     require(user, "create_patient")
-    p = _validate(data)
+    p = validate_patient(data)
     with transaction(conn):
         matches = possible_matches(conn, p["first_name"], p["last_name"], p["birth_date"], p["phone"])
         if matches and not allow_possible_duplicate:
             raise Conflict("possible existing patient: " + "; ".join(
                 f"{m['mrn']} {m['first_name']} {m['last_name']} ({m['birth_date']})" for m in matches)
                 + ". Use the existing record, or confirm this is a different person.")
-        next_no = (one(conn, "SELECT COALESCE(MAX(patient_id), 0) + 1 AS n FROM patients")["n"])
-        mrn = f"SYN{next_no:06d}"
-        cur = conn.execute("""INSERT INTO patients (mrn, first_name, last_name, birth_date, gender, phone, sms_opt_in,
-                              hypertension, diabetes, alcoholism, handicap, created_at)
-                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-                           (mrn, p["first_name"], p["last_name"], p["birth_date"], p["gender"], p["phone"], p["sms_opt_in"],
-                            p["hypertension"], p["diabetes"], p["alcoholism"], p["handicap"], now_str()))
-        audit.log(conn, user["user_id"], "create", "patient", cur.lastrowid, {"mrn": mrn})
-    return one(conn, "SELECT * FROM patients WHERE patient_id = ?", (cur.lastrowid,))
+        return insert_patient(conn, user, p)
 
 
 def search_patients(conn, user: dict, text: str, limit: int = 20) -> list[dict]:
